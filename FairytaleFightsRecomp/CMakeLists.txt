@@ -30,3 +30,6 @@ endif ()
 
 rexglue_setup_target(FairytaleFights)
 target_link_libraries(FairytaleFights PRIVATE FairytaleFights_common)
+if (WIN32)
+  target_link_libraries(FairytaleFights PRIVATE winmm)
+endif ()

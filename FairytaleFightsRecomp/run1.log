@@ -1,0 +1,83 @@
+2026-12-17 12:48:59.176 I core       t27320 module 'rexfilesystem' loaded from 'D:\Download\15 - XBOX\Fairytale Fights - extracted\FairytaleFightsRecomp\out\build\win-amd64\Debug\rexfilesystemd.dll', SDK build 0.15.0
+2026-12-17 12:48:59.178 I core       t27320 module 'rexxam' loaded from 'D:\Download\15 - XBOX\Fairytale Fights - extracted\FairytaleFightsRecomp\out\build\win-amd64\Debug\rexxamd.dll', SDK build 0.15.0
+2026-12-17 12:48:59.179 I core       t27320 module 'rexxbdm' loaded from 'D:\Download\15 - XBOX\Fairytale Fights - extracted\FairytaleFightsRecomp\out\build\win-amd64\Debug\rexxbdmd.dll', SDK build 0.15.0
+2026-12-17 12:48:59.179 I core       t27320 module 'rexkernel' loaded from 'D:\Download\15 - XBOX\Fairytale Fights - extracted\FairytaleFightsRecomp\out\build\win-amd64\Debug\rexkerneld.dll', SDK build 0.15.0
+2026-12-17 12:48:59.182 I core       t27320 module 'rexhid' loaded from 'D:\Download\15 - XBOX\Fairytale Fights - extracted\FairytaleFightsRecomp\out\build\win-amd64\Debug\rexhidd.dll', SDK build 0.15.0
+2026-12-17 12:48:59.183 I core       t27320 module 'rexapu' loaded from 'D:\Download\15 - XBOX\Fairytale Fights - extracted\FairytaleFightsRecomp\out\build\win-amd64\Debug\rexapud.dll', SDK build 0.15.0
+2026-12-17 12:48:59.184 I core       t27320 module 'rexui' loaded from 'D:\Download\15 - XBOX\Fairytale Fights - extracted\FairytaleFightsRecomp\out\build\win-amd64\Debug\rexuid.dll', SDK build 0.15.0
+2026-12-17 12:48:59.184 I core       t27320 module 'rexgpu' loaded from 'D:\Download\15 - XBOX\Fairytale Fights - extracted\FairytaleFightsRecomp\out\build\win-amd64\Debug\rexgpud.dll', SDK build 0.15.0
+2026-12-17 12:48:59.190 I core       t27320 module 'rexapu-sdl3' loaded from 'D:\Download\15 - XBOX\Fairytale Fights - extracted\FairytaleFightsRecomp\out\build\win-amd64\Debug\rexapu-sdl3d.dll', SDK build 0.15.0
+2026-12-17 12:48:59.190 I core       t27320 module 'rexhid-sdl3' loaded from 'D:\Download\15 - XBOX\Fairytale Fights - extracted\FairytaleFightsRecomp\out\build\win-amd64\Debug\rexhid-sdl3d.dll', SDK build 0.15.0
+2026-12-17 12:48:59.191 I core       t27320 module 'rexui-sdl3' loaded from 'D:\Download\15 - XBOX\Fairytale Fights - extracted\FairytaleFightsRecomp\out\build\win-amd64\Debug\rexui-sdl3d.dll', SDK build 0.15.0
+2026-12-17 12:48:59.192 I core       t27320 module 'rexgpu-xenos-d3d12' loaded from 'D:\Download\15 - XBOX\Fairytale Fights - extracted\FairytaleFightsRecomp\out\build\win-amd64\Debug\rexgpu-xenos-d3d12d.dll', SDK build 0.15.0
+2026-12-17 12:48:59.344 W hid        t27320 SDL GameControllerDB: file 'D:/Download/15 - XBOX/Fairytale Fights - extracted/FairytaleFightsRecomp/out/build/win-amd64/Debug/gamecontrollerdb.txt' does not exist.
+2026-12-17 12:48:59.344 I hid        t27320 SDL input driver initialized
+2026-12-17 12:48:59.417 I ui         t27320 SDL video driver: windows
+2026-12-17 12:48:59.522 I gpu        t27320 DXGI adapter: NVIDIA GeForce RTX 5060 (vendor 0x10DE, device 0x2D05)
+2026-12-17 12:48:59.707 I gpu        t27320 Direct3D 12 device and OS features:
+* Alpha blend factor: yes
+* Dynamic depth bias: yes
+* Independent front and back stencil reference: yes
+* Max GPU virtual address bits per resource: 40
+* Non-zeroed heap creation: yes
+* Pixel shader specified stencil reference: no
+* Programmable sample positions: tier 2
+* Rasterizer ordered views: yes
+* Resource binding: tier 3
+* Tiled resources: tier 4
+* Unaligned block-compressed textures: yes
+2026-12-17 12:48:59.773 I system     t27320 Guest memory mapped at virtual base 0x0000000100000000, physical base 0x0000000200000000
+2026-12-17 12:49:00.476 W apu        t12792 XMA: Write to unknown register (0601) value 00000002
+2026-12-17 12:49:00.476 E filesystem t25368 no mount covers 'ShaderDumpxe:\CompareBackEnds'
+2026-12-17 12:49:00.484 W kernel     t25368 NtCreateFile failed path='D:\FFGame\Xbox360TOC_INT.txt' -> 0xc0000034
+2026-12-17 12:49:00.485 W kernel     t25368 NtCreateFile failed path='D:\FFGame\Xbox360TOC_JPN.txt' -> 0xc0000034
+2026-12-17 12:49:00.485 W kernel     t25368 NtCreateFile failed path='D:\FFGame\Xbox360TOC_DEU.txt' -> 0xc0000034
+2026-12-17 12:49:00.485 W kernel     t25368 NtCreateFile failed path='D:\FFGame\Xbox360TOC_FRA.txt' -> 0xc0000034
+2026-12-17 12:49:00.485 W kernel     t25368 NtCreateFile failed path='D:\FFGame\Xbox360TOC_ESM.txt' -> 0xc0000034
+2026-12-17 12:49:00.485 W kernel     t25368 NtCreateFile failed path='D:\FFGame\Xbox360TOC_ESN.txt' -> 0xc0000034
+2026-12-17 12:49:00.486 W kernel     t25368 NtCreateFile failed path='D:\FFGame\Xbox360TOC_ITA.txt' -> 0xc0000034
+2026-12-17 12:49:00.486 W kernel     t25368 NtCreateFile failed path='D:\FFGame\Xbox360TOC_KOR.txt' -> 0xc0000034
+2026-12-17 12:49:00.486 W kernel     t25368 NtCreateFile failed path='D:\FFGame\Xbox360TOC_CHT.txt' -> 0xc0000034
+2026-12-17 12:49:00.486 W kernel     t25368 NtCreateFile failed path='D:\FFGame\Xbox360TOC_RUS.txt' -> 0xc0000034
+2026-12-17 12:49:00.486 W kernel     t25368 NtCreateFile failed path='D:\FFGame\Xbox360TOC_POL.txt' -> 0xc0000034
+2026-12-17 12:49:00.487 W kernel     t25368 NtCreateFile failed path='D:\FFGame\Xbox360TOC_HUN.txt' -> 0xc0000034
+2026-12-17 12:49:00.487 W kernel     t25368 NtCreateFile failed path='D:\FFGame\Xbox360TOC_CZE.txt' -> 0xc0000034
+2026-12-17 12:49:00.487 W kernel     t25368 NtCreateFile failed path='D:\FFGame\Xbox360TOC_SLO.txt' -> 0xc0000034
+2026-12-17 12:49:00.487 E filesystem t25368 no mount covers 'UPDATE:'
+2026-12-17 12:49:00.487 W kernel     t25368 NtCreateFile failed path='UPDATE:\' -> 0xc0000034
+2026-12-17 12:49:00.487 E filesystem t25368 no mount covers 'UPDATE:'
+2026-12-17 12:49:00.487 W kernel     t25368 NtCreateFile failed path='UPDATE:\' -> 0xc0000034
+2026-12-17 12:49:00.487 W kernel     t25368 NtCreateFile failed path='D:\Binaries\EpicInternal.txt' -> 0xc000003a
+2026-12-17 12:49:00.547 W kernel     t25368 NtCreateFile failed path='D:\FFGame\Movies\playlogiclogo_INT.bik' -> 0xc0000034
+2026-12-17 12:49:00.547 W kernel     t23888 NtCreateFile failed path='D:\FFGame\Movies\playlogiclogo_INT.txt' -> 0xc0000034
+2026-12-17 12:49:00.547 W kernel     t23888 NtCreateFile failed path='D:\FFGame\Movies\playlogiclogo.txt' -> 0xc0000034
+2026-12-17 12:49:00.547 W kernel     t23888 NtCreateFile failed path='D:\FFGame\Movies\playlogiclogo_INT.bik' -> 0xc0000034
+2026-12-17 12:49:00.557 W kernel     t23888 NtCreateFile failed path='D:\FFGame\Movies\Playlogic_breda_INT.bik' -> 0xc0000034
+2026-12-17 12:49:00.560 W kernel     t23888 NtCreateFile failed path='D:\FFGame\Movies\Utech_INT.bik' -> 0xc0000034
+2026-12-17 12:49:00.561 W kernel     t21680 NtCreateFile failed path='D:\FFGame\Movies\Playlogic_breda.xxx' -> 0xc0000034
+2026-12-17 12:49:00.562 W kernel     t23888 NtCreateFile failed path='D:\FFGame\Movies\Loading_INT.bik' -> 0xc0000034
+2026-12-17 12:49:00.568 W kernel     t21680 NtCreateFile failed path='D:\FFGame\Movies\Utech.xxx' -> 0xc0000034
+2026-12-17 12:49:00.570 W kernel     t21680 NtCreateFile failed path='D:\FFGame\Movies\Loading.xxx' -> 0xc0000034
+2026-12-17 12:49:03.386 W xam        t25368 unimplemented: XLiveBaseUnk58046(2FFA1030, 7017CD30)
+2026-12-17 12:49:03.492 W xam        t25368 unimplemented: CXLiveFriends::Enumerate(2FFA1030, 7017A0F0)
+2026-12-17 12:49:03.493 W cpu        t25368 __imp__XNetLogonGetTitleID stub, returning 0x0
+2026-12-17 12:49:10.111 W kernel     t03260 NtCreateFile failed path='D:\FFGame\Movies\Playlogic_breda_INT.txt' -> 0xc0000034
+2026-12-17 12:49:10.111 W kernel     t03260 NtCreateFile failed path='D:\FFGame\Movies\Playlogic_breda.txt' -> 0xc0000034
+2026-12-17 12:49:10.112 W kernel     t03260 NtCreateFile failed path='D:\FFGame\Movies\Playlogic_breda_INT.bik' -> 0xc0000034
+2026-12-17 12:49:22.010 W kernel     t03260 NtCreateFile failed path='D:\FFGame\Movies\Utech_INT.txt' -> 0xc0000034
+2026-12-17 12:49:22.010 W kernel     t03260 NtCreateFile failed path='D:\FFGame\Movies\Utech.txt' -> 0xc0000034
+2026-12-17 12:49:22.011 W kernel     t03260 NtCreateFile failed path='D:\FFGame\Movies\Utech_INT.bik' -> 0xc0000034
+2026-12-17 12:49:27.712 W kernel     t21680 NtCreateFile failed path='D:\FFGame\CookedXenon\Textures.xxx' -> 0xc0000034
+2026-12-17 12:49:33.493 I hid        t27704 New controller connected to user 0.
+2026-12-17 12:49:38.111 W kernel     t25368 NtCreateFile failed path='D:\FFGame\Movies\Intro_INT.bik' -> 0xc0000034
+2026-12-17 12:49:38.143 W kernel     t03260 NtCreateFile failed path='D:\FFGame\Movies\Intro_INT.txt' -> 0xc0000034
+2026-12-17 12:49:38.143 W kernel     t03260 NtCreateFile failed path='D:\FFGame\Movies\Intro.txt' -> 0xc0000034
+2026-12-17 12:49:38.144 W kernel     t03260 NtCreateFile failed path='D:\FFGame\Movies\Intro_INT.bik' -> 0xc0000034
+2026-12-17 12:49:38.211 W kernel     t25368 NtCreateFile failed path='D:\FFGame\Movies\load_quest_INT.bik' -> 0xc0000034
+2026-12-17 12:49:38.212 W kernel     t03260 NtCreateFile failed path='D:\FFGame\Movies\load_quest_INT.txt' -> 0xc0000034
+2026-12-17 12:49:38.212 W kernel     t03260 NtCreateFile failed path='D:\FFGame\Movies\load_quest.txt' -> 0xc0000034
+2026-12-17 12:49:38.212 W kernel     t03260 NtCreateFile failed path='D:\FFGame\Movies\load_quest_INT.bik' -> 0xc0000034
+2026-12-17 12:49:40.205 W kernel     t25368 NtCreateFile failed path='D:\FFGame\Movies\Loading_INT.bik' -> 0xc0000034
+2026-12-17 12:49:40.205 W kernel     t03260 NtCreateFile failed path='D:\FFGame\Movies\Loading_INT.txt' -> 0xc0000034
+2026-12-17 12:49:40.205 W kernel     t03260 NtCreateFile failed path='D:\FFGame\Movies\Loading.txt' -> 0xc0000034
+2026-12-17 12:49:40.206 W kernel     t03260 NtCreateFile failed path='D:\FFGame\Movies\Loading_INT.bik' -> 0xc0000034
