@@ -24,6 +24,7 @@ namespace FairyTaleRecompLauncher
 
     public static class LauncherPaths
     {
+        public const string AppVersion = "0.2.0";
         public static readonly string LauncherDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
         public static readonly string RecompDir = Path.Combine(LauncherDir, "FairytaleFightsRecomp");
         public static readonly string ReleaseDir = Path.Combine(RecompDir, "out", "build", "win-amd64", "Release");
@@ -34,7 +35,8 @@ namespace FairyTaleRecompLauncher
         public static readonly string BuildScript = Path.Combine(LauncherDir, "recomp-tools", "build.ps1");
         public static readonly string LauncherExeName = "FairyTale Fight Recomp Launcher.exe";
         public static readonly string LauncherExe = Path.Combine(LauncherDir, LauncherExeName);
-        public static readonly string CacheDir = Path.Combine(ReleaseDir, "user", "cache");
+        public static readonly string UserDir = Path.Combine(LauncherDir, "user");
+        public static readonly string CacheDir = Path.Combine(UserDir, "cache");
     }
 
     public class LauncherConfig
@@ -138,10 +140,7 @@ namespace FairyTaleRecompLauncher
             LauncherConfig c = new LauncherConfig();
             if (File.Exists(Path.Combine(LauncherPaths.LauncherDir, "default.xex")))
                 c.GameFolder = LauncherPaths.LauncherDir;
-            if (Directory.Exists(Path.Combine(LauncherPaths.ReleaseDir, "user")))
-                c.SavesFolder = Path.Combine(LauncherPaths.ReleaseDir, "user");
-            else
-                c.SavesFolder = Path.Combine(LauncherPaths.LauncherDir, "saves");
+            c.SavesFolder = ""; // vuoto = cartella user nella radice del launcher
             return c;
         }
 
@@ -170,7 +169,12 @@ namespace FairyTaleRecompLauncher
                 }
             }
             catch { }
-            if (string.IsNullOrEmpty(c.SavesFolder)) c.SavesFolder = CreateDefault().SavesFolder;
+            // Migrazione: il vecchio default era nella cartella Release (percorso molto lungo).
+            string oldReleaseUser = Path.Combine(LauncherPaths.ReleaseDir, "user");
+            string oldSaves = Path.Combine(LauncherPaths.LauncherDir, "saves");
+            if (string.Equals((c.SavesFolder ?? "").TrimEnd('\\'), oldReleaseUser.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
+                || string.Equals((c.SavesFolder ?? "").TrimEnd('\\'), oldSaves.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                c.SavesFolder = "";
             return c;
         }
 
@@ -269,6 +273,11 @@ namespace FairyTaleRecompLauncher
         }
 
         // ---- Configurazione del gioco (TOML) ----
+        public string EffectiveSavesFolder
+        {
+            get { return string.IsNullOrEmpty(SavesFolder) ? LauncherPaths.UserDir : SavesFolder; }
+        }
+
         public string BuildGameToml()
         {
             StringBuilder sb = new StringBuilder();
@@ -276,11 +285,9 @@ namespace FairyTaleRecompLauncher
             sb.AppendLine("# Questo file viene letto dal gioco all'avvio: modificalo dal launcher.");
             sb.AppendLine();
             sb.AppendLine("[app]");
-            if (!string.IsNullOrEmpty(SavesFolder))
-            {
-                sb.AppendLine("user_root = " + Q(ToSlash(SavesFolder)));
-                sb.AppendLine("cache_root = " + Q(ToSlash(LauncherPaths.CacheDir)));
-            }
+            string saves = EffectiveSavesFolder;
+            sb.AppendLine("user_root = " + Q(ToSlash(saves)));
+            sb.AppendLine("cache_root = " + Q(ToSlash(Path.Combine(saves, "cache"))));
             sb.AppendLine();
             sb.AppendLine("[title]");
             if (!string.IsNullOrEmpty(GameFolder))

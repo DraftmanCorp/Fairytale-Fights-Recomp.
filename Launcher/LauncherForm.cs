@@ -554,14 +554,51 @@ namespace FairyTaleRecompLauncher
             return bold ? new Font(Font, FontStyle.Bold) : Font;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct GdiSize { public int cx; public int cy; }
+        [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
+        private static extern bool GetTextExtentPoint32(IntPtr hdc, string s, int len, out GdiSize sz);
+        [DllImport("gdi32.dll")]
+        private static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+        [DllImport("gdi32.dll")]
+        private static extern bool DeleteObject(IntPtr obj);
+
+        // Larghezza reale del testo GDI (la stessa usata da TextRenderer.DrawText).
+        private static int MeasureRunWidth(string text, Font font)
+        {
+            using (Bitmap bmp = new Bitmap(1, 1))
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                IntPtr hdc = g.GetHdc();
+                IntPtr hfont = IntPtr.Zero;
+                IntPtr old = IntPtr.Zero;
+                try
+                {
+                    hfont = font.ToHfont();
+                    old = SelectObject(hdc, hfont);
+                    GdiSize sz;
+                    if (GetTextExtentPoint32(hdc, text, text.Length, out sz)) return sz.cx;
+                    return 0;
+                }
+                finally
+                {
+                    if (hfont != IntPtr.Zero)
+                    {
+                        if (old != IntPtr.Zero) SelectObject(hdc, old);
+                        DeleteObject(hfont);
+                    }
+                    g.ReleaseHdc(hdc);
+                }
+            }
+        }
+
         private void Measure()
         {
             int w = 0;
             foreach (KeyValuePair<string, bool> run in runs)
             {
                 Font f = RunFont(run.Value);
-                Size sz = TextRenderer.MeasureText(run.Key, f, new Size(int.MaxValue, int.MaxValue), Flags);
-                w += sz.Width;
+                w += MeasureRunWidth(run.Key, f);
                 if (run.Value) f.Dispose();
             }
             Width = w;
@@ -574,9 +611,8 @@ namespace FairyTaleRecompLauncher
             foreach (KeyValuePair<string, bool> run in runs)
             {
                 Font f = RunFont(run.Value);
-                Size sz = TextRenderer.MeasureText(run.Key, f, new Size(int.MaxValue, int.MaxValue), Flags);
                 TextRenderer.DrawText(e.Graphics, run.Key, f, new Point(x, y), ForeColor, Flags);
-                x += sz.Width;
+                x += MeasureRunWidth(run.Key, f);
                 if (run.Value) f.Dispose();
             }
         }
@@ -779,8 +815,8 @@ namespace FairyTaleRecompLauncher
 
         // Gioco
         private TextBox tbGame, tbSaves, tbLog;
-        private Label lblGameCheck, lblBuildStatus;
-        private GlassButton btnBrowseGame, btnBrowseSaves, btnOpenSaves, btnBuild, btnShortcut, btnPlay;
+        private Label lblGameCheck, lblSavesCheck, lblBuildStatus;
+        private GlassButton btnBrowseGame, btnBrowseGameFolder, btnBrowseSaves, btnOpenSaves, btnBuild, btnShortcut, btnPlay;
         private GlassButton btnOverlayKey;
         private GlassButton btnPadCombo;
 
@@ -854,6 +890,7 @@ namespace FairyTaleRecompLauncher
             BuildHeader();
             BuildCloseButton();
 
+            try { if (!Directory.Exists(LauncherPaths.UserDir)) Directory.CreateDirectory(LauncherPaths.UserDir); } catch { }
             ApplyConfigToUi();
             loading = false;
             cfg.SaveAll();
@@ -888,7 +925,7 @@ namespace FairyTaleRecompLauncher
 
             // Versione in basso a sinistra
             using (Font fv = Skin.Font(8.5f, FontStyle.Bold))
-                TextRenderer.DrawText(g, "v0.1.0", fv, new Rectangle(42, 755, 300, 18), Color.FromArgb(200, 200, 200),
+                TextRenderer.DrawText(g, "v" + LauncherPaths.AppVersion, fv, new Rectangle(42, 755, 300, 18), Color.FromArgb(200, 200, 200),
                     TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPadding);
 
             // Alone chiaro attorno alla finestra (visibilita su sfondi scuri)
@@ -976,7 +1013,7 @@ namespace FairyTaleRecompLauncher
             l2.BackColor = Color.Transparent;
             l2.TextAlign = ContentAlignment.MiddleCenter;
             l2.Cursor = Cursors.Hand;
-            l2.Click += delegate { try { Process.Start("https://github.com"); } catch { } };
+            l2.Click += delegate { try { Process.Start("https://github.com/DraftmanCorp/Fairytale-Fights-Recomp./releases"); } catch { } };
             Controls.Add(l2);
         }
 
@@ -1221,17 +1258,18 @@ namespace FairyTaleRecompLauncher
             lblGame.Location = new Point(18, 18);
             lblGame.Font = F(9.5f);
             lblGame.ForeColor = TextLight;
-            lblGame.AddRun(Loc.T("Cartella di gioco (in cui c'è il file "), false);
+            lblGame.AddRun(Loc.T("Cartella di gioco o file ISO (con il file "), false);
             lblGame.AddRun("\u201Cdefault.xex\u201D", true);
             lblGame.AddRun(Loc.T(" e la cartella "), false);
             lblGame.AddRun("\u201CFFGame\u201D", true);
             lblGame.AddRun(Loc.T("):"), false);
             p.Controls.Add(lblGame);
-            lblGameCheck = AddLabel(p, "", 18 + lblGame.Width + 8, 18, 600, 20, 9.5f, true, Green);
-            tbGame = AddTextBox(p, 18, 40, 817, 40);
+            lblGameCheck = AddLabel(p, "", 18 + lblGame.Width + 5, 18, 600, 20, 9.5f, true, Green);
+            tbGame = AddTextBox(p, 18, 40, 737, 40);
             tbGame.Leave += new EventHandler(delegate { cfg.GameFolder = tbGame.Text.Trim(); cfg.SaveAll(); UpdateGameCheck(); UpdateButtons(); });
             tbGame.TextChanged += new EventHandler(delegate { UpdateGameCheck(); UpdateButtons(); });
-            btnBrowseGame = AddButton(p, Loc.T("Sfoglia..."), 845, 40, 110, 40, new EventHandler(OnBrowseGame));
+            btnBrowseGame = AddButton(p, Loc.T("ISO..."), 763, 40, 92, 40, new EventHandler(OnBrowseGame));
+            btnBrowseGameFolder = AddButton(p, Loc.T("Cartella..."), 861, 40, 110, 40, new EventHandler(OnBrowseGameFolder));
 
             RunLabel lblSaves = new RunLabel();
             lblSaves.Location = new Point(18, 86);
@@ -1241,8 +1279,10 @@ namespace FairyTaleRecompLauncher
             lblSaves.AddRun("\u201Cuser\u201D", true);
             lblSaves.AddRun(Loc.T(" se non esiste verrà creata):"), false);
             p.Controls.Add(lblSaves);
+            lblSavesCheck = AddLabel(p, "", 18 + lblSaves.Width + 5, 86, 580, 20, 9.5f, true, TextLight);
             tbSaves = AddTextBox(p, 18, 108, 757, 40);
-            tbSaves.Leave += new EventHandler(delegate { cfg.SavesFolder = tbSaves.Text.Trim(); cfg.SaveAll(); });
+            tbSaves.TextChanged += new EventHandler(delegate { UpdateSavesCheck(); });
+            tbSaves.Leave += new EventHandler(delegate { cfg.SavesFolder = tbSaves.Text.Trim(); cfg.SaveAll(); UpdateSavesCheck(); });
             btnBrowseSaves = AddButton(p, Loc.T("Sfoglia..."), 785, 108, 92, 40, new EventHandler(OnBrowseSaves));
             btnOpenSaves = AddButton(p, Loc.T("Apri"), 885, 108, 70, 40, new EventHandler(OnOpenSaves));
 
@@ -1498,7 +1538,7 @@ namespace FairyTaleRecompLauncher
             // Nessun bordo: solo sfondo.
             p.Controls.Add(verContainer);
             Label verLbl = new Label();
-            verLbl.Text = "FairyTale Fight Recomp v0.1.0";
+            verLbl.Text = "FairyTale Fight Recomp v" + LauncherPaths.AppVersion;
             verLbl.Location = new Point(10, 10);
             verLbl.Size = new Size(280, 20);
             verLbl.Font = F(9.5f);
@@ -1510,12 +1550,70 @@ namespace FairyTaleRecompLauncher
             btnUpdate.Location = new Point(328, 184);
             btnUpdate.Size = new Size(170, 40);
             btnUpdate.Font = F(9.5f, FontStyle.Bold);
+            btnUpdate.Click += new EventHandler(OnCheckUpdatesClick);
+            if (Environment.GetEnvironmentVariable("RECOMPLAUNCHER") == "1")
+            {
+                btnUpdate.Enabled = false;
+                btnUpdate.Text = "RecompLauncher keeps this up to date";
+            }
             p.Controls.Add(btnUpdate);
 
             btnResetAll = AddButton(p, Loc.T("Ripristina impostazioni predefinite"), 18, 234, 290, 40, Color.FromArgb(0x5a, 0x5a, 0x5a), Color.FromArgb(0x2a, 0x2a, 0x2a), new EventHandler(OnResetAllClick));
 
             AddLabel(p, Loc.T("Informazioni e crediti:"), 18, 284, 260, 20, 11f, false, Gold);
             lblInfo = AddLabel(p, "", 18, 306, 724, 216, 9.5f, false, TextLight);
+        }
+
+        private void OnCheckUpdatesClick(object sender, EventArgs e)
+        {
+            string currentVersion = LauncherPaths.AppVersion;
+            try
+            {
+                using (System.Net.WebClient wc = new System.Net.WebClient())
+                {
+                    wc.Headers.Add("User-Agent", "FairytaleFightsRecompLauncher");
+                    string json = wc.DownloadString("https://api.github.com/repos/DraftmanCorp/Fairytale-Fights-Recomp/releases/latest");
+                    System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
+                    if (!m.Success)
+                    {
+                        MessageBox.Show(this, Loc.T("Impossibile leggere la versione remota."), Loc.T("Aggiornamenti"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    string latest = m.Groups[1].Value.Trim().TrimStart('v', 'V');
+                    if (IsNewerVersion(latest, currentVersion))
+                    {
+                        DialogResult r = MessageBox.Show(this,
+                            Loc.T("Nuova versione disponibile: ") + latest + Loc.T(" (attuale: ") + currentVersion + Loc.T("). Aprire la pagina delle release?"),
+                            Loc.T("Aggiornamenti"), MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                        if (r == DialogResult.Yes)
+                            try { Process.Start("https://github.com/DraftmanCorp/Fairytale-Fights-Recomp./releases"); } catch { }
+                    }
+                    else
+                    {
+                        MessageBox.Show(this, Loc.T("Sei già all'ultima versione (") + currentVersion + ").", Loc.T("Aggiornamenti"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                }
+            }
+            catch
+            {
+                try { Process.Start("https://github.com/DraftmanCorp/Fairytale-Fights-Recomp./releases"); } catch { }
+            }
+        }
+
+        private static bool IsNewerVersion(string latest, string current)
+        {
+            string[] a = latest.Split('.');
+            string[] b = current.Split('.');
+            int n = Math.Max(a.Length, b.Length);
+            for (int i = 0; i < n; i++)
+            {
+                int x = 0, y = 0;
+                if (i < a.Length) int.TryParse(a[i], out x);
+                if (i < b.Length) int.TryParse(b[i], out y);
+                if (x > y) return true;
+                if (x < y) return false;
+            }
+            return false;
         }
 
         // ------------------------------------------------------------------
@@ -1570,7 +1668,57 @@ namespace FairyTaleRecompLauncher
             cmbLauncherLang.SelectedIndex = Math.Max(0, Math.Min(4, cfg.LauncherLanguage));
 
             RefreshKeyRows();
+            UpdateSavesCheck();
             UpdateInfoText();
+        }
+
+        private bool IsValidSavesFolder(string folder)
+        {
+            try
+            {
+                if (!Directory.Exists(folder)) return false;
+                if (!Directory.Exists(Path.Combine(folder, "achievements"))) return false;
+                if (!Directory.Exists(Path.Combine(folder, "cache"))) return false;
+                foreach (string d in Directory.GetDirectories(folder))
+                {
+                    string name = Path.GetFileName(d);
+                    if (name.Length == 8 && IsHex8(name)) return true;
+                }
+                return false;
+            }
+            catch { return false; }
+        }
+
+        private static bool IsHex8(string s)
+        {
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                bool ok = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+                if (!ok) return false;
+            }
+            return true;
+        }
+
+        private void UpdateSavesCheck()
+        {
+            if (tbSaves == null || lblSavesCheck == null) return;
+            string folder = tbSaves.Text.Trim();
+            if (string.IsNullOrEmpty(folder))
+            {
+                lblSavesCheck.Text = Loc.T("Se non c'è la creeremo noi nella radice del launcher.");
+                lblSavesCheck.ForeColor = TextLight;
+            }
+            else if (IsValidSavesFolder(folder))
+            {
+                lblSavesCheck.Text = Loc.T("Dati trovati, percorso valido.");
+                lblSavesCheck.ForeColor = Green;
+            }
+            else
+            {
+                lblSavesCheck.Text = Loc.T("Dati non trovati, creeremo nuovi dati in questo percorso.");
+                lblSavesCheck.ForeColor = Red;
+            }
         }
 
         private void RefreshKeyRows()
@@ -1841,11 +1989,12 @@ namespace FairyTaleRecompLauncher
         // ------------------------------------------------------------------
         // Sezione Gioco
         // ------------------------------------------------------------------
-        private bool IsValidGameFolder(string folder)
+        private bool IsValidGameSource(string folder)
         {
             if (string.IsNullOrEmpty(folder)) return false;
             try
             {
+                if (File.Exists(folder)) return Xdvdfs.IsValidGameIso(folder);
                 return Directory.Exists(folder)
                     && File.Exists(Path.Combine(folder, "default.xex"))
                     && Directory.Exists(Path.Combine(folder, "FFGame"));
@@ -1857,7 +2006,7 @@ namespace FairyTaleRecompLauncher
         {
             if (tbGame == null || lblGameCheck == null) return;
             string folder = tbGame.Text.Trim();
-            bool ok = IsValidGameFolder(folder);
+            bool ok = IsValidGameSource(folder);
             lblGameCheck.Text = ok
                 ? Loc.T("File di gioco trovati.")
                 : Loc.T("Cartella non valida.");
@@ -1889,29 +2038,60 @@ namespace FairyTaleRecompLauncher
             if (btnBuild == null) return;
             bool exe = File.Exists(LauncherPaths.GameExe);
             string folder = tbGame != null ? tbGame.Text.Trim() : cfg.GameFolder;
-            bool valid = IsValidGameFolder(folder);
+            bool valid = IsValidGameSource(folder);
             btnBuild.Enabled = !building && valid;
             btnShortcut.Enabled = !building && valid && exe;
             btnPlay.Enabled = !building && exe && valid;
             if (cmbLang != null) cmbLang.Enabled = !building && valid;
             btnBrowseGame.Enabled = !building;
+            btnBrowseGameFolder.Enabled = !building;
             btnBrowseSaves.Enabled = !building;
+        }
+
+        private void ApplyGameSource(string chosen)
+        {
+            if (string.IsNullOrEmpty(chosen)) return;
+            tbGame.Text = chosen;
+            cfg.GameFolder = chosen;
+            cfg.SaveAll();
+            UpdateGameCheck();
+            UpdateButtons();
         }
 
         private void OnBrowseGame(object sender, EventArgs e)
         {
+            string current = tbGame.Text.Trim();
+            using (OpenFileDialog dlg = new OpenFileDialog())
+            {
+                dlg.Title = Loc.T("Scegli l'immagine disco di Fairytale Fights (.iso)");
+                dlg.Filter = Loc.T("Immagine disco Fairytale Fights (*.iso)|*.iso|Tutti i file|*.*");
+                try
+                {
+                    if (File.Exists(current))
+                    {
+                        dlg.InitialDirectory = Path.GetDirectoryName(current);
+                        dlg.FileName = Path.GetFileName(current);
+                    }
+                    else if (Directory.Exists(current)) dlg.InitialDirectory = current;
+                }
+                catch { }
+                if (dlg.ShowDialog(this) == DialogResult.OK) ApplyGameSource(dlg.FileName);
+            }
+        }
+
+        private void OnBrowseGameFolder(object sender, EventArgs e)
+        {
+            string current = tbGame.Text.Trim();
             using (FolderBrowserDialog dlg = new FolderBrowserDialog())
             {
                 dlg.Description = Loc.T("Scegli la cartella con i file di gioco (default.xex e FFGame)");
-                if (Directory.Exists(tbGame.Text.Trim())) dlg.SelectedPath = tbGame.Text.Trim();
-                if (dlg.ShowDialog(this) == DialogResult.OK)
+                try
                 {
-                    tbGame.Text = dlg.SelectedPath;
-                    cfg.GameFolder = dlg.SelectedPath;
-                    cfg.SaveAll();
-                    UpdateGameCheck();
-                    UpdateButtons();
+                    if (Directory.Exists(current)) dlg.SelectedPath = current;
+                    else if (File.Exists(current)) dlg.SelectedPath = Path.GetDirectoryName(current);
                 }
+                catch { }
+                if (dlg.ShowDialog(this) == DialogResult.OK) ApplyGameSource(dlg.SelectedPath);
             }
         }
 
@@ -1933,7 +2113,7 @@ namespace FairyTaleRecompLauncher
 
         private void OnOpenSaves(object sender, EventArgs e)
         {
-            string folder = cfg.SavesFolder;
+            string folder = cfg.EffectiveSavesFolder;
             try
             {
                 if (!string.IsNullOrEmpty(folder) && !Directory.Exists(folder)) Directory.CreateDirectory(folder);
@@ -1944,7 +2124,11 @@ namespace FairyTaleRecompLauncher
 
         private void OnOpenGame(object sender, EventArgs e)
         {
-            if (IsValidGameFolder(cfg.GameFolder)) Process.Start("explorer.exe", "\"" + cfg.GameFolder + "\"");
+            if (IsValidGameSource(cfg.GameFolder))
+            {
+                if (File.Exists(cfg.GameFolder)) Process.Start("explorer.exe", "/select,\"" + cfg.GameFolder + "\"");
+                else Process.Start("explorer.exe", "\"" + cfg.GameFolder + "\"");
+            }
             else MessageBox.Show(this, Loc.T("Seleziona prima una cartella di gioco valida."), Loc.T("Cartella gioco"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
@@ -1974,7 +2158,7 @@ namespace FairyTaleRecompLauncher
             if (building) return;
             toolAutoInstallFailed = false;
             cfg.SaveAll();
-            if (!IsValidGameFolder(cfg.GameFolder))
+            if (!IsValidGameSource(cfg.GameFolder))
             {
                 MessageBox.Show(this, Loc.T("La cartella di gioco non e valida.\r\nServono i file default.xex e la cartella FFGame."), Loc.T("Verifica"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -2121,10 +2305,10 @@ namespace FairyTaleRecompLauncher
                 string pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
                 string pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
                 string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                dirs.Add(Path.Combine(LauncherPaths.LauncherDir, "recomp-tools", "win-tools", "clang", "bin"));
                 dirs.Add(Path.Combine(pf, "LLVM", "bin"));
                 dirs.Add(Path.Combine(pf86, "LLVM", "bin"));
                 dirs.Add(Path.Combine(local, "Programs", "LLVM", "bin"));
-                dirs.Add(Path.Combine(LauncherPaths.LauncherDir, "recomp-tools", "win-tools", "clang", "bin"));
                 foreach (string d in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'))
                     if (!string.IsNullOrEmpty(d)) dirs.Add(d);
                 foreach (string d in dirs)
@@ -2177,16 +2361,9 @@ namespace FairyTaleRecompLauncher
             }
             if (!HasClang())
             {
-                if (toolAutoInstallFailed) allowPrompt = false;
-                if (allowPrompt && MessageBox.Show(this, Loc.T("Per compilare serve LLVM/Clang 22 o successivo.\r\nVuoi scaricarlo e installarlo ora con winget? Serve il permesso di amministratore."), Loc.T("Verifica"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-                {
-                    StartToolInstall("Clang");
-                    return;
-                }
-                if (allowPrompt) return;
-                AppendLog("[ERRORE] " + Loc.T("Installazione non riuscita o strumenti non rilevati. Riprova o installa manualmente."));
-                AppendLog(Loc.T("LLVM/Clang 22 o successivo: https://github.com/llvm/llvm-project/releases"));
-                MessageBox.Show(this, Loc.T("Installazione non riuscita o strumenti non rilevati. Riprova o installa manualmente.") + "\r\n\r\n" + Loc.T("LLVM/Clang 22 o successivo: https://github.com/llvm/llvm-project/releases"), Loc.T("Verifica"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                string clangDir = Path.Combine(LauncherPaths.LauncherDir, "recomp-tools", "win-tools", "clang", "bin");
+                AppendLog("[ERRORE] " + Loc.T("Clang incluso nel pacchetto non trovato:") + " " + clangDir);
+                MessageBox.Show(this, Loc.T("Clang incluso nel pacchetto non trovato:\r\n") + clangDir + "\r\n\r\n" + Loc.T("Reinstalla il pacchetto completo oppure copia la cartella recomp-tools\\win-tools\\clang."), Loc.T("Verifica"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             StartBuild();
@@ -2521,15 +2698,16 @@ namespace FairyTaleRecompLauncher
                 MessageBox.Show(this, Loc.T("Prima compila il gioco con 'Verifica e compila'."), Loc.T("Avvia gioco"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            if (!IsValidGameFolder(tbGame != null ? tbGame.Text.Trim() : cfg.GameFolder))
+            if (!IsValidGameSource(tbGame != null ? tbGame.Text.Trim() : cfg.GameFolder))
             {
                 MessageBox.Show(this, Loc.T("La cartella di gioco non e valida.\r\nServono i file default.xex e la cartella FFGame."), Loc.T("Avvia gioco"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             try
             {
-                if (!string.IsNullOrEmpty(cfg.SavesFolder) && !Directory.Exists(cfg.SavesFolder))
-                    Directory.CreateDirectory(cfg.SavesFolder);
+                string savesDir = cfg.EffectiveSavesFolder;
+                if (!string.IsNullOrEmpty(savesDir) && !Directory.Exists(savesDir))
+                    Directory.CreateDirectory(savesDir);
             }
             catch (Exception ex)
             {
