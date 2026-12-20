@@ -31,6 +31,126 @@ if (-not $GameRoot) {
   }
 }
 if ($GameRoot) { $GameRoot = $GameRoot.TrimEnd([char[]]@('\', '/')) }
+# Se GameRoot e un file (immagine disco .iso), estrae solo default.xex per il codegen.
+# Il gioco a runtime monta direttamente l'ISO tramite title.game_root.
+function Extract-GdfxDefaultXex([string]$isoPath, [string]$outFile) {
+  $magic = [System.Text.Encoding]::ASCII.GetBytes("MICROSOFT*XBOX*MEDIA")
+  $xexMagic = [System.Text.Encoding]::ASCII.GetBytes("XEX2")
+  $gameOffsets = @(0x00000000, 0x0000FB20, 0x00020600, 0x02080000, 0x0FD90000)
+  $sector = 2048
+  $volSector = 32
+  $fs = [System.IO.File]::Open($isoPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+  try {
+    $gameOffset = -1
+    foreach ($off in $gameOffsets) {
+      $pos = [int64]$off + [int64]$volSector * $sector
+      if ($pos + $magic.Length -gt $fs.Length) { continue }
+      $null = $fs.Seek($pos, [System.IO.SeekOrigin]::Begin)
+      $buf = New-Object byte[] $magic.Length
+      if ($fs.Read($buf, 0, $buf.Length) -ne $buf.Length) { continue }
+      $same = $true
+      for ($i = 0; $i -lt $magic.Length; $i++) { if ($buf[$i] -ne $magic[$i]) { $same = $false; break } }
+      if ($same) { $gameOffset = [int64]$off; break }
+    }
+    if ($gameOffset -lt 0) { return $false }
+    $volume = $gameOffset + [int64]$volSector * $sector
+    $null = $fs.Seek($volume + 20, [System.IO.SeekOrigin]::Begin)
+    $hdr = New-Object byte[] 8
+    if ($fs.Read($hdr, 0, 8) -ne 8) { return $false }
+    $rootSector = [BitConverter]::ToUInt32($hdr, 0)
+    $rootSize = [BitConverter]::ToUInt32($hdr, 4)
+    if ($rootSize -lt 13 -or $rootSize -gt 33554432) { return $false }
+    $rootOffset = $gameOffset + [int64]$rootSector * $sector
+    if ($rootOffset + $rootSize -gt $fs.Length) { return $false }
+    $null = $fs.Seek($rootOffset, [System.IO.SeekOrigin]::Begin)
+    $table = New-Object byte[] ([int]$rootSize)
+    $readTotal = 0
+    while ($readTotal -lt $table.Length) {
+      $n = $fs.Read($table, $readTotal, $table.Length - $readTotal)
+      if ($n -le 0) { return $false }
+      $readTotal += $n
+    }
+    $xexSector = [uint32]0
+    $xexLength = [uint32]0
+    $found = $false
+    $stack = New-Object System.Collections.Generic.Stack[int]
+    $seen = New-Object 'System.Collections.Generic.HashSet[int]'
+    $stack.Push(0)
+    while ($stack.Count -gt 0 -and -not $found) {
+      $idx = $stack.Pop()
+      if ($idx -lt 0 -or -not $seen.Add($idx)) { continue }
+      $ti = [int]($idx * 4)
+      if ($ti + 14 -gt $table.Length) { continue }
+      $left = [BitConverter]::ToUInt16($table, $ti)
+      $right = [BitConverter]::ToUInt16($table, $ti + 2)
+      $sec = [BitConverter]::ToUInt32($table, $ti + 4)
+      $len = [BitConverter]::ToUInt32($table, $ti + 8)
+      $attr = $table[$ti + 12]
+      $nameLen = [int]$table[$ti + 13]
+      if ($ti + 14 + $nameLen -gt $table.Length) { continue }
+      $name = [System.Text.Encoding]::ASCII.GetString($table, $ti + 14, $nameLen)
+      if (($attr -band 0x10) -eq 0 -and $name -ieq "default.xex") {
+        $xexSector = $sec
+        $xexLength = $len
+        $found = $true
+        break
+      }
+      if ($right -ne 0) { $stack.Push([int]$right) }
+      if ($left -ne 0) { $stack.Push([int]$left) }
+    }
+    if (-not $found -or $xexLength -eq 0) { return $false }
+    $xexOffset = $gameOffset + [int64]$xexSector * $sector
+    if ($xexOffset + $xexLength -gt $fs.Length) { return $false }
+    $null = $fs.Seek($xexOffset, [System.IO.SeekOrigin]::Begin)
+    $sig = New-Object byte[] 4
+    $null = $fs.Read($sig, 0, 4)
+    if ($sig[0] -ne $xexMagic[0] -or $sig[1] -ne $xexMagic[1] -or $sig[2] -ne $xexMagic[2] -or $sig[3] -ne $xexMagic[3]) { return $false }
+    $null = $fs.Seek($xexOffset, [System.IO.SeekOrigin]::Begin)
+    $dir = Split-Path -Parent $outFile
+    if (-not (Test-Path $dir)) { $null = New-Item -ItemType Directory -Path $dir -Force }
+    $out = [System.IO.File]::Create($outFile)
+    try {
+      $buf = New-Object byte[] (8 * 1024 * 1024)
+      $remain = [int64]$xexLength
+      while ($remain -gt 0) {
+        $want = [int][Math]::Min([int64]$buf.Length, $remain)
+        $n = $fs.Read($buf, 0, $want)
+        if ($n -le 0) { return $false }
+        $out.Write($buf, 0, $n)
+        $remain -= $n
+      }
+    } finally { $out.Close() }
+    return $true
+  } finally { $fs.Close() }
+}
+
+if ($GameRoot -and (Test-Path -LiteralPath $GameRoot -PathType Leaf)) {
+  $isoSource = $GameRoot
+  $cacheDir = Join-Path $root "FairytaleFightsRecomp\.cache"
+  $cacheXex = Join-Path $cacheDir "default.xex"
+  $stampFile = Join-Path $cacheDir "iso.stamp"
+  $item = Get-Item -LiteralPath $isoSource
+  $stampVal = $item.FullName + "|" + $item.Length + "|" + $item.LastWriteTimeUtc.Ticks
+  $needExtract = $true
+  if ((Test-Path -LiteralPath $cacheXex) -and (Test-Path -LiteralPath $stampFile)) {
+    try {
+      if (([System.IO.File]::ReadAllText($stampFile)).Trim() -eq $stampVal) { $needExtract = $false }
+    } catch { }
+  }
+  if ($needExtract) {
+    Write-Host "== Estrazione di default.xex dall'immagine disco =="
+    $ok = $false
+    try { $ok = Extract-GdfxDefaultXex $isoSource $cacheXex } catch { $ok = $false }
+    if (-not $ok) {
+      Write-Host "[ERRORE] Immagine disco non valida o default.xex non trovato: $isoSource"
+      exit 1
+    }
+    [System.IO.File]::WriteAllText($stampFile, $stampVal, (New-Object System.Text.UTF8Encoding($false)))
+  }
+  $GameRoot = $cacheDir
+  Write-Host "== Immagine disco: $isoSource =="
+}
+
 if ($GameRoot -and (Test-Path (Join-Path $GameRoot "default.xex"))) {
   $gr = $GameRoot.Replace('\', '/').Replace('"', '')
   if (Test-Path $manifest) {
@@ -182,6 +302,8 @@ $searchDirs += (Join-Path $rexDir "bin")
 # Strumenti inclusi nel pacchetto (CMake e Ninja portatili, licenze incluse).
 $searchDirs += (Join-Path $root "recomp-tools\win-tools\cmake\bin")
 $searchDirs += (Join-Path $root "recomp-tools\win-tools\ninja")
+# Clang portatile incluso nel pacchetto (licenza Apache 2.0 con LLVM Exceptions).
+$searchDirs += (Join-Path $root "recomp-tools\win-tools\clang\bin")
 # Clang (LLVM)
 $searchDirs += "C:\Program Files\LLVM\bin"
 $searchDirs += "C:\Program Files (x86)\LLVM\bin"
@@ -215,7 +337,8 @@ $clangList = Find-Tool "clang.exe"
 $cmakeList = Find-Tool "cmake.exe"
 $ninjaList = Find-Tool "ninja.exe"
 
-foreach ($d in $searchDirs) { Add-ToPath $d }
+# Add-ToPath antepone ogni cartella: iterare al contrario mantiene la priorita di $searchDirs.
+for ($i = $searchDirs.Count - 1; $i -ge 0; $i--) { Add-ToPath $searchDirs[$i] }
 
 if ($cmakeList.Count -eq 0) {
   Fail "CMake non trovato. Installa CMake (>= 3.25) da https://cmake.org/download/ oppure con 'pip install cmake'."
@@ -249,7 +372,8 @@ Write-Host "== Configurazione CMake (preset win-amd64) =="
 & $cmakeExe --preset win-amd64
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-Write-Host "== Compilazione ($Preset) =="
+Write-Host "== Compilazione ($Preset) - PREPARAZIONE IN CORSO, ATTENDERE UN ISTANTE =="
+Write-Host "== Preparazione dei file di build e generazione codice... =="
 if ($Target -ne "") {
   & $cmakeExe --build --preset $Preset --target $Target
 } else {
