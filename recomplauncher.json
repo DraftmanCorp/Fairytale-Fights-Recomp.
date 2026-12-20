@@ -1,0 +1,142 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Fairytale Fights Recomp",
+  "repo": "DraftmanCorp/Fairytale-Fights-Recomp.",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your copy of Fairytale Fights for Xbox 360: its folder with default.xex (or a disc image).",
+      "formats": [{ "type": "folder" }, { "type": "file", "extensions": ["iso"] }],
+      "check": { "file": "default.xex", "xdvdfs": "default.xex", "ids": ["504307D1"] }
+    }
+  ],
+  "start": {
+    "program": ["FairyTale Fight Recomp Launcher.exe"]
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "toml",
+      "file": [
+        { "path": "{install}/FairytaleFights.toml", "if": "{install}/portable.txt" },
+        { "path": "{install}/FairytaleFights.toml", "if": "{install}/FairytaleFights.toml" },
+        { "path": "{data}/FairytaleFights.toml" }
+      ],
+      "game_path": "title/game_root",
+      "ensure": {
+        "app/user_root": "\"{data}/saves\"",
+        "app/cache_root": "\"{data}/cache\"",
+        "ui/title": "\"FairyTale Fight Recomp\""
+      },
+      "always": {
+        "title/game_root": "\"{input:game}\""
+      },
+      "new": {
+        "ui/fullscreen": "true",
+        "ui/fullscreen_exclusive": "false",
+        "ui/resolution": "\"1920x1080\"",
+        "ui/cursor_timeout": "2.0",
+        "gpu/driver": "\"d3d12\"",
+        "gpu/vsync": "true",
+        "gpu/frame_limit": "0.0",
+        "gpu/resolution_scale_x": "1",
+        "gpu/resolution_scale_y": "1",
+        "gpu/anisotropic_override": "3",
+        "gpu.xenos/present_letterbox": "true",
+        "gpu.xenos/swap_post_effect": "\"none\"",
+        "gpu.xenos/native_2x_msaa": "true",
+        "gpu.xenos/async_shader_compilation": "true",
+        "gpu.xenos/store_shaders": "true",
+        "hid/drivers": "\"xinput,sdl3\"",
+        "hid/mnk_mode": "true",
+        "hid/vibration": "true",
+        "hid/left_stick_deadzone": "0.0",
+        "hid/right_stick_deadzone": "0.0",
+        "overlay/show_stats": "false",
+        "overlay/pad_combo": "\"L3+R3\"",
+        "kernel/user_language": "1"
+      }
+    }
+  ],
+  "folders": {
+    "saves": ["{data}/saves"],
+    "logs": ["{data}"],
+    "mods": ["{data}/mods"]
+  },
+  "saves": ["{data}/saves"],
+  "actions": [
+    { "id": "saves", "label": "Saves", "help": "Your saves and user data.", "open": "saves" },
+    { "id": "cache", "label": "Shader cache", "help": "Shaders the game has built. Clearing only helps if graphics look wrong after an update.", "clear": "saves/cache" }
+  ],
+  "settings": [
+    {
+      "id": "window_mode",
+      "label": "Window mode",
+      "choices": [
+        { "label": "Fullscreen (borderless)", "set": { "ui/fullscreen": "true", "ui/fullscreen_exclusive": "false" } },
+        { "label": "Exclusive fullscreen", "set": { "ui/fullscreen": "true", "ui/fullscreen_exclusive": "true" } },
+        { "label": "Windowed", "set": { "ui/fullscreen": "false" } }
+      ],
+      "defaults": { "ui/fullscreen": "true", "ui/fullscreen_exclusive": "false" }
+    },
+    {
+      "id": "resolution",
+      "label": "Resolution",
+      "choices": [
+        { "label": "1280x720", "set": { "ui/resolution": "\"1280x720\"" } },
+        { "label": "1600x900", "set": { "ui/resolution": "\"1600x900\"" } },
+        { "label": "1920x1080", "set": { "ui/resolution": "\"1920x1080\"" } },
+        { "label": "2560x1440", "set": { "ui/resolution": "\"2560x1440\"" } },
+        { "label": "3840x2160", "set": { "ui/resolution": "\"3840x2160\"" } }
+      ],
+      "defaults": { "ui/resolution": "\"1920x1080\"" }
+    },
+    {
+      "id": "vsync",
+      "label": "VSync",
+      "choices": [
+        { "label": "On", "set": { "gpu/vsync": "true" } },
+        { "label": "Off", "set": { "gpu/vsync": "false" } }
+      ],
+      "defaults": { "gpu/vsync": "true" }
+    },
+    {
+      "id": "fps_limit",
+      "label": "Limit FPS",
+      "choices": [
+        { "label": "Off", "set": { "gpu/frame_limit": "0.0" } },
+        { "label": "30 FPS", "set": { "gpu/frame_limit": "30.0" } },
+        { "label": "60 FPS", "set": { "gpu/frame_limit": "60.0" } }
+      ],
+      "defaults": { "gpu/frame_limit": "0.0" },
+      "when": { "gpu/vsync": "false" }
+    },
+    {
+      "id": "anisotropic",
+      "label": "Anisotropic filter",
+      "choices": [
+        { "label": "Game default", "set": { "gpu/anisotropic_override": "-1" } },
+        { "label": "Off", "set": { "gpu/anisotropic_override": "0" } },
+        { "label": "2x", "set": { "gpu/anisotropic_override": "2" } },
+        { "label": "4x", "set": { "gpu/anisotropic_override": "3" } },
+        { "label": "8x", "set": { "gpu/anisotropic_override": "4" } },
+        { "label": "16x", "set": { "gpu/anisotropic_override": "5" } }
+      ],
+      "defaults": { "gpu/anisotropic_override": "3" }
+    },
+    {
+      "id": "show_stats",
+      "label": "Show FPS and driver",
+      "choices": [
+        { "label": "Off", "set": { "overlay/show_stats": "false" } },
+        { "label": "On", "set": { "overlay/show_stats": "true" } }
+      ],
+      "defaults": { "overlay/show_stats": "false" }
+    }
+  ],
+  "system": {
+    "windows": { "version": "10" },
+    "linux": { "glibc": "2.35" }
+  }
+}
