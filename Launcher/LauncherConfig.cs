@@ -24,7 +24,8 @@ namespace FairyTaleRecompLauncher
 
     public static class LauncherPaths
     {
-        public const string AppVersion = "0.2.0";
+        public const string AppVersion = "0.2.3";
+        public const string AppDisplayVersion = "0.2.3";
         public static readonly string LauncherDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
         public static readonly string RecompDir = Path.Combine(LauncherDir, "FairytaleFightsRecomp");
         public static readonly string ReleaseDir = Path.Combine(RecompDir, "out", "build", "win-amd64", "Release");
@@ -79,6 +80,7 @@ namespace FairyTaleRecompLauncher
         // Altro
         public int Language = 1; // XLanguage: 1 EN, 3 DE, 4 FR, 5 ES, 6 IT
         public int LauncherLanguage = 0; // 0 IT, 1 EN, 2 DE, 3 FR, 4 ES
+        public bool OldBuildPromptShown = false; // avviso "vecchia build" gia mostrato
 
         public static readonly KeybindDef[] KeybindDefs = new KeybindDef[]
         {
@@ -219,6 +221,7 @@ namespace FairyTaleRecompLauncher
                 case "altro":
                     if (key == "language") Language = ParseInt(val, Language);
                     else if (key == "launcherlanguage") LauncherLanguage = Clamp(ParseInt(val, LauncherLanguage), 0, 4);
+                    else if (key == "oldbuildpromptshown") OldBuildPromptShown = ParseBool(val, OldBuildPromptShown);
                     break;
             }
         }
@@ -267,6 +270,7 @@ namespace FairyTaleRecompLauncher
                 sb.AppendLine("[Altro]");
                 sb.AppendLine("Language=" + Language);
                 sb.AppendLine("LauncherLanguage=" + LauncherLanguage);
+                sb.AppendLine("OldBuildPromptShown=" + B(OldBuildPromptShown));
                 File.WriteAllText(LauncherPaths.IniFile, sb.ToString(), new UTF8Encoding(false));
             }
             catch { }

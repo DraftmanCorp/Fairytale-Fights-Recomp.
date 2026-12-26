@@ -925,7 +925,7 @@ namespace FairyTaleRecompLauncher
 
             // Versione in basso a sinistra
             using (Font fv = Skin.Font(8.5f, FontStyle.Bold))
-                TextRenderer.DrawText(g, "v" + LauncherPaths.AppVersion, fv, new Rectangle(42, 755, 300, 18), Color.FromArgb(200, 200, 200),
+                TextRenderer.DrawText(g, "v" + LauncherPaths.AppDisplayVersion, fv, new Rectangle(42, 755, 300, 18), Color.FromArgb(200, 200, 200),
                     TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPadding);
 
             // Alone chiaro attorno alla finestra (visibilita su sfondi scuri)
@@ -1538,7 +1538,7 @@ namespace FairyTaleRecompLauncher
             // Nessun bordo: solo sfondo.
             p.Controls.Add(verContainer);
             Label verLbl = new Label();
-            verLbl.Text = "FairyTale Fight Recomp v" + LauncherPaths.AppVersion;
+            verLbl.Text = "FairyTale Fight Recomp v" + LauncherPaths.AppDisplayVersion;
             verLbl.Location = new Point(10, 10);
             verLbl.Size = new Size(280, 20);
             verLbl.Font = F(9.5f);
@@ -1743,8 +1743,8 @@ namespace FairyTaleRecompLauncher
             sb.AppendLine(Loc.T("This project is not affiliated with, endorsed by, or sponsored by the original developers or rights holders."));
             sb.AppendLine(Loc.T("Original game files are not included and must be obtained independently by the user."));
             sb.AppendLine();
-            sb.AppendLine(Loc.T("Requisiti per compilare: Windows 10/11 a 64 bit, Visual Studio 2022 Build Tools (C++ e Windows SDK),"));
-            sb.AppendLine(Loc.T("LLVM/Clang 22 o superiore, CMake 3.25 o superiore, Ninja. Il pulsante 'Verifica e compila' controlla questi strumenti"));
+            sb.AppendLine(Loc.T("Requisiti per compilare: Windows 10/11 a 64 bit. Clang, MinGW-w64, CMake e Ninja sono inclusi nel pacchetto."));
+            sb.AppendLine(Loc.T("Il pulsante 'Verifica e compila' controlla gli strumenti inclusi"));
             sb.AppendLine(Loc.T("e mostra l'eventuale messaggio di errore nel registro."));
             lblInfo.Text = sb.ToString();
         }
@@ -2238,11 +2238,8 @@ namespace FairyTaleRecompLauncher
         {
             try
             {
-                string vsRoot = FindVs2022Root();
-                AppendLog("[STRUMENTI] Visual Studio 2022: " + (vsRoot ?? "non trovato"));
-                AppendLog("[STRUMENTI] Compilatore C++ (MSVC): " + (HasMsvc(vsRoot) ? "OK" : "mancante"));
-                AppendLog("[STRUMENTI] Windows SDK: " + (HasWindowsSdk() ? "OK" : "mancante"));
-                AppendLog("[STRUMENTI] Clang: " + (HasClang() ? "OK" : "mancante"));
+                AppendLog("[STRUMENTI] Toolchain MinGW-w64 (inclusa): " + (HasBuildTools() ? "OK" : "mancante"));
+                AppendLog("[STRUMENTI] Clang (incluso): " + (HasClang() ? "OK" : "mancante"));
             }
             catch { }
         }
@@ -2291,10 +2288,27 @@ namespace FairyTaleRecompLauncher
             return false;
         }
 
+        private static bool HasMingwToolchain()
+        {
+            try
+            {
+                string baseDir = Path.Combine(LauncherPaths.LauncherDir, "recomp-tools");
+                string wt = Path.Combine(baseDir, "win-tools");
+                string sdk = Path.Combine(baseDir, "rexglue-dist", "mingw");
+                return File.Exists(Path.Combine(wt, "clang", "bin", "clang.exe"))
+                    && File.Exists(Path.Combine(wt, "cmake", "bin", "cmake.exe"))
+                    && File.Exists(Path.Combine(wt, "ninja", "ninja.exe"))
+                    && File.Exists(Path.Combine(wt, "mingw-toolchain.cmake"))
+                    && Directory.Exists(Path.Combine(wt, "mingw", "x86_64-w64-mingw32"))
+                    && File.Exists(Path.Combine(sdk, "bin", "rexglue.exe"));
+            }
+            catch { }
+            return false;
+        }
+
         private static bool HasBuildTools()
         {
-            string vsRoot = FindVs2022Root();
-            return HasMsvc(vsRoot) && HasWindowsSdk();
+            return HasMingwToolchain();
         }
 
         private static bool HasClang()
@@ -2343,20 +2357,8 @@ namespace FairyTaleRecompLauncher
             if (!HasBuildTools() || !HasClang()) LogToolStatus();
             if (!HasBuildTools())
             {
-                if (toolAutoInstallFailed) allowPrompt = false;
-                string vsRoot = FindVs2022Root();
-                string askKey = vsRoot != null
-                    ? "Visual Studio 2022 e installato ma mancano C++ o Windows SDK.\r\nVuoi aggiungerli ora? Serve il permesso di amministratore."
-                    : "Per compilare servono Visual Studio 2022 Build Tools (C++ e Windows SDK, circa 6-8 GB).\r\nVuoi scaricarli e installarli ora con winget? Serve il permesso di amministratore.";
-                if (allowPrompt && MessageBox.Show(this, Loc.T(askKey), Loc.T("Verifica"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-                {
-                    StartToolInstall("BuildTools");
-                    return;
-                }
-                if (allowPrompt) return;
-                AppendLog("[ERRORE] " + Loc.T("Installazione non riuscita o strumenti non rilevati. Riprova o installa manualmente."));
-                AppendLog(Loc.T("Installazione manuale Build Tools: https://aka.ms/vs/17/release/vs_BuildTools.exe (carico 'Sviluppo di applicazioni desktop con C++')."));
-                MessageBox.Show(this, Loc.T("Installazione non riuscita o strumenti non rilevati. Riprova o installa manualmente.") + "\r\n\r\n" + Loc.T("Installazione manuale Build Tools: https://aka.ms/vs/17/release/vs_BuildTools.exe (carico 'Sviluppo di applicazioni desktop con C++')."), Loc.T("Verifica"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                AppendLog("[ERRORE] Toolchain MinGW-w64 inclusa nel pacchetto non trovata (cartella recomp-tools).");
+                MessageBox.Show(this, "Toolchain MinGW-w64 inclusa nel pacchetto non trovata.\r\n\r\nReinstalla il pacchetto completo (cartella recomp-tools).", Loc.T("Verifica"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             if (!HasClang())
@@ -2375,7 +2377,7 @@ namespace FairyTaleRecompLauncher
         {
             try
             {
-                string dst = Path.Combine(LauncherPaths.LauncherDir, "recomp-tools", "rexglue-dist", "win-amd64", "bin", "rexhid.dll");
+                string dst = Path.Combine(LauncherPaths.LauncherDir, "recomp-tools", "rexglue-dist", "mingw", "bin", "rexhid.dll");
                 if (!File.Exists(dst))
                 {
                     using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("rexhid.dll"))
@@ -2613,7 +2615,7 @@ namespace FairyTaleRecompLauncher
                 }
             }
             building = false;
-            if (code == 0) SetBuildProgress(100);
+            if (code == 0) { SetBuildProgress(100); try { cfg.OldBuildPromptShown = false; cfg.SaveIni(); } catch { } }
             UpdateBuildStatus();
             if (code == 0)
             {
@@ -2690,6 +2692,44 @@ namespace FairyTaleRecompLauncher
             }
         }
 
+        // Se il gioco e stato compilato con la versione precedente (MSVC, 0.2.2), propone una volta
+        // di ricompilarlo. Non blocca mai l'avvio: ogni dubbio o errore = nessun avviso.
+        // "No" (o chiusura della finestra) avvia il gioco con la versione precedente.
+        private bool OfferRebuildOldBuild()
+        {
+            try
+            {
+                if (building || cfg == null || cfg.OldBuildPromptShown) return false;
+                if (!File.Exists(LauncherPaths.GameExe)) return false;
+                string cache = Path.Combine(LauncherPaths.RecompDir, "out", "build", "win-amd64", "CMakeCache.txt");
+                if (!File.Exists(cache)) return false;
+                string txt = File.ReadAllText(cache);
+                // Con la nuova build MinGW la cache CMake contiene il file toolchain MinGW.
+                if (txt.IndexOf("mingw-toolchain.cmake", StringComparison.OrdinalIgnoreCase) >= 0) return false;
+                // Servono gli strumenti e lo script di build: se manca qualcosa, niente avviso.
+                if (!File.Exists(LauncherPaths.BuildScript)) return false;
+                if (!File.Exists(Path.Combine(LauncherPaths.RecompDir, "CMakeLists.txt"))) return false;
+                if (!HasBuildTools() || !HasClang()) return false;
+                DialogResult r;
+                try
+                {
+                    r = MessageBox.Show(this,
+                        Loc.T("Il gioco e' stato compilato con la versione precedente (0.2.2).\r\nVuoi ricompilarlo ora con la nuova versione?\r\n\r\nSi': avvia la compilazione (circa qualche minuto). Al termine potrai avviare il gioco.\r\nNo: avvia il gioco cosi' com'e', con la versione precedente. Potrai ricompilarlo piu' tardi con 'Verifica e compila'."),
+                        Loc.T("Nuova versione"), MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+                }
+                catch { return false; }
+                cfg.OldBuildPromptShown = true;
+                cfg.SaveIni();
+                if (r == DialogResult.Yes)
+                {
+                    StartBuild();
+                    return building; // se la build non parte, si avvia comunque il gioco
+                }
+                return false;
+            }
+            catch { return false; }
+        }
+
         private void OnPlayClick(object sender, EventArgs e)
         {
             cfg.SaveAll();
@@ -2716,6 +2756,7 @@ namespace FairyTaleRecompLauncher
             }
             try
             {
+            if (OfferRebuildOldBuild()) return;
                 ProcessStartInfo psi = new ProcessStartInfo();
                 psi.FileName = LauncherPaths.GameExe;
                 psi.WorkingDirectory = LauncherPaths.ReleaseDir;
