@@ -1,0 +1,91 @@
+diff --git a/cmake/rex_version.cmake b/cmake/rex_version.cmake
+index 54e530f..d99f497 100644
+--- a/cmake/rex_version.cmake
++++ b/cmake/rex_version.cmake
+@@ -219,6 +219,9 @@ endfunction ()
+ 
+ # Stamps a version resource on Windows, a build id or dylib version elsewhere.
+ function (rexglue_add_version_resource target_name)
++  if (MINGW)
++    return()
++  endif ()
+   get_target_property(_type ${target_name} TYPE)
+   if (NOT WIN32)
+     if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
+index 594bbce..9daa2e4 100644
+--- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
++++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
+@@ -499,11 +499,18 @@ void PipelineCache::InitializeShaderStorage(const std::filesystem::path& cache_r
+   if (!pipeline_stored_descriptions.empty()) {
+     u64 pipeline_creation_start = rex::Clock::GetHostTickCount();
+ 
++    // With asynchronous shader compilation, leave the stored pipelines to the already running
++    // background creation threads, as with pipelines created on demand. Waiting for them here
++    // would block the command processor during the first frames of the title.
++    const bool async_creation =
++        command_processor_.GetXenosSettings().async_shader_compilation.Get();
+     size_t creation_thread_original_count = creation_threads_.size();
+     size_t creation_thread_needed_count =
+-        std::max(std::min(pipeline_stored_descriptions.size(), logical_processor_count) -
+-                     static_cast<size_t>(1),
+-                 creation_thread_original_count);
++        async_creation
++            ? creation_thread_original_count
++            : std::max(std::min(pipeline_stored_descriptions.size(), logical_processor_count) -
++                           static_cast<size_t>(1),
++                       creation_thread_original_count);
+     while (creation_threads_.size() < creation_thread_needed_count) {
+       size_t creation_thread_index = creation_threads_.size();
+       std::unique_ptr<rex::platform::Thread> creation_thread = rex::platform::Thread::Create(
+@@ -632,7 +639,7 @@ void PipelineCache::InitializeShaderStorage(const std::filesystem::path& cache_r
+       ++pipelines_created;
+     }
+ 
+-    if (!creation_threads_.empty()) {
++    if (!creation_threads_.empty() && !async_creation) {
+       CreateQueuedPipelinesOnProcessorThread();
+       if (creation_threads_.size() > creation_thread_original_count) {
+         {
+@@ -662,12 +669,18 @@ void PipelineCache::InitializeShaderStorage(const std::filesystem::path& cache_r
+       }
+     }
+ 
+-    REXGPU_INFO(
+-        "Created {} graphics pipelines (not including reading the "
+-        "descriptions) from the storage in {} milliseconds",
+-        pipelines_created,
+-        (rex::Clock::GetHostTickCount() - pipeline_creation_start) * 1000 /
+-            rex::Clock::GetHostTickFrequency());
++    if (async_creation && !creation_threads_.empty()) {
++      REXGPU_INFO(
++          "Queued {} graphics pipelines from the storage for creation in the background",
++          pipelines_created);
++    } else {
++      REXGPU_INFO(
++          "Created {} graphics pipelines (not including reading the "
++          "descriptions) from the storage in {} milliseconds",
++          pipelines_created,
++          (rex::Clock::GetHostTickCount() - pipeline_creation_start) * 1000 /
++              rex::Clock::GetHostTickFrequency());
++    }
+     platform::ResetStorageFile(
+         storage_.pipeline_file, storage_.pipeline_file_path,
+         static_cast<u64>(sizeof(pipeline_storage_file_header) +
+diff --git a/thirdparty/sdl3/CMakeLists.txt b/thirdparty/sdl3/CMakeLists.txt
+index 1928e51..4545f34 100644
+--- a/thirdparty/sdl3/CMakeLists.txt
++++ b/thirdparty/sdl3/CMakeLists.txt
+@@ -2484,8 +2484,10 @@ elseif(WINDOWS)
+     endif()
+   endif()
+ 
+-  enable_language(RC)
+-  sdl_glob_sources(SHARED "${SDL3_SOURCE_DIR}/src/core/windows/*.rc")
++  if(NOT MINGW)
++    enable_language(RC)
++    sdl_glob_sources(SHARED "${SDL3_SOURCE_DIR}/src/core/windows/*.rc")
++  endif()
+   if(MINGW OR CYGWIN)
+     sdl_pc_link_options("-mwindows")
+   endif()
