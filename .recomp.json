@@ -23,5 +23,5 @@
     { "label": "GitHub", "url": "https://github.com/DraftmanCorp/Fairytale-Fights-Recomp." },
     { "label": "RecompLauncher", "url": "https://recomplauncher.com/game/fairytale-fights-recomp" }
   ],
-  "notes": "Public Windows build, still maintained. The release includes a standalone launcher that builds the game from the player's own copy, and support for RecompLauncher. Native achievements: 49, 1000 G. Building the game needs Visual Studio 2022 C++ build tools on Windows."
+  "notes": "Public Windows build, still maintained. The release includes a standalone launcher that builds the game from the player's own copy, and support for RecompLauncher. Native achievements: 49, 1000 G. Building the game uses the bundled open-source MinGW-w64 toolchain (Clang, libc++, CMake, Ninja, ReXGlue SDK); Visual Studio and the Windows SDK are not needed."
 }
