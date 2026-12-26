@@ -1,8 +1,8 @@
 param([string]$Preset = "win-amd64-release", [string]$Target = "", [string]$GameRoot = "")
 
-# Portable build script for Fairytale Fights Recomp.
-# Finds Visual Studio Build Tools (MSVC + Windows SDK), Clang, CMake and Ninja,
-# sets up the environment directly (no vswhere, no VsDevCmd.bat), then builds.
+# Portable build script for Fairytale Fights Recomp (versione 0.2.3).
+# Compila con la toolchain MinGW-w64 inclusa (Clang + libc++ + LLD, MinGW-w64 sysroot,
+# DirectX-Headers) e il ReXGlue SDK per MinGW incluso: non servono Visual Studio ne il Windows SDK.
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $ErrorActionPreference = "Stop"
@@ -13,7 +13,13 @@ $sys32 = Join-Path $env:SystemRoot "System32"
 if (($env:PATH -split ';') -notcontains $sys32) { $env:PATH = "$sys32;$env:PATH" }
 
 $root = Split-Path -Parent $PSScriptRoot
-$rexDir = Join-Path $root "recomp-tools\rexglue-dist\win-amd64"
+$wt = Join-Path $root "recomp-tools\win-tools"
+$rexDir = Join-Path $root "recomp-tools\rexglue-dist\mingw"
+$toolchain = Join-Path $wt "mingw-toolchain.cmake"
+$clangDir = Join-Path $wt "clang\bin"
+$cmakeDir = Join-Path $wt "cmake\bin"
+$ninjaDir = Join-Path $wt "ninja"
+$mingwDir = Join-Path $wt "mingw"
 
 # --- Cartella di gioco per il codegen ---
 # Il manifest usa percorsi relativi al progetto. Se il gioco e stato spostato,
@@ -172,186 +178,32 @@ function Fail([string]$message) {
 if (-not (Test-Path (Join-Path $root "FairytaleFightsRecomp\CMakeLists.txt"))) {
   Fail "progetto non trovato: manca FairytaleFightsRecomp\CMakeLists.txt accanto a recomp-tools."
 }
+if (-not (Test-Path (Join-Path $clangDir "clang.exe")) -or -not (Test-Path (Join-Path $clangDir "clang++.exe"))) {
+  Fail "Clang incluso nel pacchetto non trovato in recomp-tools\win-tools\clang\bin."
+}
+if (-not (Test-Path (Join-Path $cmakeDir "cmake.exe"))) {
+  Fail "CMake incluso nel pacchetto non trovato in recomp-tools\win-tools\cmake\bin."
+}
+if (-not (Test-Path (Join-Path $ninjaDir "ninja.exe"))) {
+  Fail "Ninja incluso nel pacchetto non trovato in recomp-tools\win-tools\ninja."
+}
+if (-not (Test-Path $toolchain)) {
+  Fail "File toolchain MinGW-w64 non trovato: recomp-tools\win-tools\mingw-toolchain.cmake."
+}
+if (-not (Test-Path (Join-Path $mingwDir "x86_64-w64-mingw32"))) {
+  Fail "Sysroot MinGW-w64 non trovato in recomp-tools\win-tools\mingw."
+}
 if (-not (Test-Path (Join-Path $rexDir "bin\rexglue.exe"))) {
-  Fail "SDK ReXGlue non trovato in recomp-tools\rexglue-dist\win-amd64."
+  Fail "SDK ReXGlue per MinGW non trovato in recomp-tools\rexglue-dist\mingw."
 }
 if (-not (Test-Path (Join-Path $rexDir "bin\rexhid.dll"))) {
-  Fail "SDK ReXGlue incompleto: manca recomp-tools\rexglue-dist\win-amd64\bin\rexhid.dll. Avvia il launcher aggiornato, che ripristina il file, oppure copialo dal PC dove la build funziona."
+  Fail "SDK ReXGlue incompleto: manca recomp-tools\rexglue-dist\mingw\bin\rexhid.dll. Avvia il launcher aggiornato, che ripristina il file, oppure copialo dal PC dove la build funziona."
 }
 
-# Cartelle utente: non dipendono solo dalle variabili d'ambiente, che alcuni launcher non passano.
-$pf86 = [Environment]::GetFolderPath("ProgramFilesX86")
-if (-not $pf86) { $pf86 = "C:\Program Files (x86)" }
-$localApp = $env:LOCALAPPDATA
-if (-not $localApp -or -not (Test-Path $localApp)) { $localApp = [Environment]::GetFolderPath("LocalApplicationData") }
-$appData = $env:APPDATA
-if (-not $appData -or -not (Test-Path $appData)) { $appData = [Environment]::GetFolderPath("ApplicationData") }
-
-# --- Visual Studio Build Tools (MSVC + Windows SDK) ---
-$vsPath = $null
-$vswhere = Join-Path $pf86 "Microsoft Visual Studio\Installer\vswhere.exe"
-if (Test-Path $vswhere) {
-  try {
-    $vw = & $vswhere -products * -version "[17.0,18.0)" -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null | Select-Object -First 1
-    if ($vw) {
-      $vw = $vw.Trim()
-      if ((Test-Path (Join-Path $vw "VC\Tools\MSVC"))) { $vsPath = $vw }
-    }
-  } catch { }
-}
-$vsRoots = @()
-foreach ($pf in @($pf86, [Environment]::GetFolderPath("ProgramFiles"), $env:ProgramFiles, "C:\Program Files")) {
-  if (-not $pf) { continue }
-  $vs2022 = Join-Path $pf "Microsoft Visual Studio\2022"
-  if (Test-Path $vs2022) {
-    foreach ($edition in @("BuildTools", "Community", "Professional", "Enterprise")) {
-      $candidate = Join-Path $vs2022 $edition
-      if (Test-Path $candidate) { $vsRoots += $candidate }
-    }
-    $vsRoots += (Get-ChildItem $vs2022 -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
-  }
-}
-if (-not $vsPath) {
-  foreach ($candidate in ($vsRoots | Select-Object -Unique)) {
-    if (Test-Path (Join-Path $candidate "VC\Tools\MSVC")) { $vsPath = $candidate; break }
-  }
-}
-if (-not $vsPath -and (Test-Path $vswhere)) {
-  try {
-    $vw = & $vswhere -products * -version "[17.0,18.0)" -property installationPath 2>$null | Select-Object -First 1
-    if ($vw) {
-      $vw = $vw.Trim()
-      if ((Test-Path (Join-Path $vw "VC\Tools\MSVC"))) { $vsPath = $vw }
-    }
-  } catch { }
-}
-if (-not $vsPath) {
-  Fail 'Visual Studio 2022 Build Tools non trovati. Scarica https://aka.ms/vs/17/release/vs_BuildTools.exe , avvialo e seleziona il carico di lavoro "Sviluppo di applicazioni desktop con C++". In alternativa, da PowerShell amministratore: winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"'
-}
-
-$msvc = $null
-$msvcDirs = Get-ChildItem (Join-Path $vsPath "VC\Tools\MSVC") -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending
-foreach ($d in $msvcDirs) {
-  if ((Test-Path (Join-Path $d.FullName "include")) -and (Test-Path (Join-Path $d.FullName "lib\x64"))) { $msvc = $d.FullName; break }
-}
-if (-not $msvc) {
-  Fail "librerie C++ MSVC non trovate in $vsPath\VC\Tools\MSVC. Ripara l'installazione di Visual Studio Build Tools."
-}
-
-$sdkRoot = $null
-foreach ($regPath in @("HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots", "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows Kits\Installed Roots")) {
-  try {
-    $props = Get-ItemProperty -Path $regPath -ErrorAction Stop
-    if ($props.KitsRoot10) { $sdkRoot = $props.KitsRoot10; break }
-  } catch { }
-}
-if (-not $sdkRoot) { $sdkRoot = Join-Path $pf86 "Windows Kits\10" }
-if (-not (Test-Path $sdkRoot)) {
-  Fail "Windows SDK non trovato. Installa il componente 'Windows 11 SDK' o 'Windows 10 SDK' in Visual Studio Build Tools."
-}
-$sdkVer = $null
-$sdkIncRoot = Join-Path $sdkRoot "Include"
-if (Test-Path $sdkIncRoot) {
-  $sdkDirs = Get-ChildItem $sdkIncRoot -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName "um\Windows.h") }
-  $best = $null
-  foreach ($d in $sdkDirs) {
-    $v = $null
-    try { $v = [version]$d.Name } catch { }
-    if ($v -and (-not $best -or $v -gt $best.ver)) { $best = @{ ver = $v; name = $d.Name } }
-  }
-  if ($best) { $sdkVer = $best.name }
-}
-if (-not $sdkVer -or -not (Test-Path (Join-Path $sdkRoot "Lib\$sdkVer\um\x64"))) {
-  Fail "librerie del Windows SDK non trovate in $sdkRoot. Ripara l'installazione del Windows SDK in Visual Studio Build Tools."
-}
-
-Write-Host "== Ambiente Visual Studio ($vsPath) =="
-Write-Host "== MSVC $(Split-Path $msvc -Leaf) - Windows SDK $sdkVer =="
-[Environment]::SetEnvironmentVariable("INCLUDE", "$msvc\include;$sdkRoot\Include\$sdkVer\ucrt;$sdkRoot\Include\$sdkVer\um;$sdkRoot\Include\$sdkVer\shared", "Process")
-[Environment]::SetEnvironmentVariable("LIB", "$msvc\lib\x64;$sdkRoot\Lib\$sdkVer\ucrt\x64;$sdkRoot\Lib\$sdkVer\um\x64", "Process")
-[Environment]::SetEnvironmentVariable("VCToolsInstallDir", "$msvc\", "Process")
-[Environment]::SetEnvironmentVariable("WindowsSdkDir", $sdkRoot, "Process")
-[Environment]::SetEnvironmentVariable("WindowsSdkVersion", $sdkVer, "Process")
-[Environment]::SetEnvironmentVariable("UniversalCRTSdkDir", $sdkRoot, "Process")
-[Environment]::SetEnvironmentVariable("UCRTVersion", $sdkVer, "Process")
-
-# --- Cartelle degli strumenti ---
-function Add-ToPath([string]$dir) {
-  if ($dir -and (Test-Path $dir)) { $env:PATH = "$dir;$env:PATH" }
-}
-
-function Expand-Dirs([string[]]$patterns) {
-  $result = @()
-  foreach ($pat in $patterns) {
-    if (-not $pat) { continue }
-    try {
-      $items = Resolve-Path -Path $pat -ErrorAction SilentlyContinue
-      foreach ($it in $items) {
-        $p = $it.Path
-        if (Test-Path -Path $p -PathType Container) { $result += $p }
-      }
-    } catch { }
-  }
-  return $result
-}
-
-$searchDirs = @()
-$searchDirs += (Join-Path $msvc "bin\Hostx64\x64")
-$searchDirs += (Join-Path $sdkRoot "bin\$sdkVer\x64")
-$searchDirs += (Join-Path $rexDir "bin")
-# Strumenti inclusi nel pacchetto (CMake e Ninja portatili, licenze incluse).
-$searchDirs += (Join-Path $root "recomp-tools\win-tools\cmake\bin")
-$searchDirs += (Join-Path $root "recomp-tools\win-tools\ninja")
-# Clang portatile incluso nel pacchetto (licenza Apache 2.0 con LLVM Exceptions).
-$searchDirs += (Join-Path $root "recomp-tools\win-tools\clang\bin")
-# Clang (LLVM)
-$searchDirs += "C:\Program Files\LLVM\bin"
-$searchDirs += "C:\Program Files (x86)\LLVM\bin"
-if ($localApp) { $searchDirs += (Join-Path $localApp "Programs\LLVM\bin") }
-$searchDirs += (Expand-Dirs @("C:\Users\*\AppData\Local\Programs\LLVM\bin"))
-# CMake e Ninja (installer, pip, Visual Studio)
-$searchDirs += "C:\Program Files\CMake\bin"
-$searchDirs += "C:\Program Files\Ninja"
-if ($appData) { $searchDirs += (Join-Path $appData "Python\Scripts") }
-if ($localApp) { $searchDirs += (Expand-Dirs @(Join-Path $localApp "Programs\Python\*\Scripts")) }
-$searchDirs += (Expand-Dirs @("C:\Users\*\AppData\Roaming\Python\Scripts", "C:\Users\*\AppData\Local\Programs\Python\Python*\Scripts"))
-if ($vsPath) {
-  $searchDirs += (Join-Path $vsPath "Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin")
-  $searchDirs += (Join-Path $vsPath "Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja")
-}
-# Cartelle già nel PATH.
-foreach ($p in ($env:PATH -split ';')) {
-  if ($p -and (Test-Path $p)) { $searchDirs += $p }
-}
-
-function Find-Tool([string]$exeName) {
-  $list = @()
-  foreach ($d in $searchDirs) {
-    $cand = Join-Path $d $exeName
-    if (Test-Path $cand) { $list += $cand }
-  }
-  return $list
-}
-
-$clangList = Find-Tool "clang.exe"
-$cmakeList = Find-Tool "cmake.exe"
-$ninjaList = Find-Tool "ninja.exe"
-
-# Add-ToPath antepone ogni cartella: iterare al contrario mantiene la priorita di $searchDirs.
-for ($i = $searchDirs.Count - 1; $i -ge 0; $i--) { Add-ToPath $searchDirs[$i] }
-
-if ($cmakeList.Count -eq 0) {
-  Fail "CMake non trovato. Installa CMake (>= 3.25) da https://cmake.org/download/ oppure con 'pip install cmake'."
-}
-if ($ninjaList.Count -eq 0) {
-  Fail "Ninja non trovato. Esegui 'pip install ninja' oppure scaricalo da https://ninja-build.org/."
-}
-if ($clangList.Count -eq 0) {
-  Fail "Clang non trovato. Installa LLVM (versione 22 o successiva) da https://github.com/llvm/llvm-project/releases e aggiungi la cartella bin al PATH."
-}
-$cmakeExe = $cmakeList[0]
-$clangDir = Split-Path $clangList[0] -Parent
-Add-ToPath $clangDir
+# PATH per questa build: clang, cmake, ninja, DLL del SDK.
+$env:PATH = "$clangDir;$cmakeDir;$ninjaDir;$rexDir\bin;$env:PATH"
+$cmakeExe = Join-Path $cmakeDir "cmake.exe"
+$ninjaExe = Join-Path $ninjaDir "ninja.exe"
 $env:CMAKE_PREFIX_PATH = $rexDir
 
 # Il pacchetto SDK ridotto non contiene le DLL Debug/RelWithDebInfo. CMake controlla
@@ -367,16 +219,41 @@ foreach ($f in (Get-ChildItem -Path $rexDir -Recurse -Filter "*Targets.cmake" -F
   } catch { }
 }
 
-Set-Location (Join-Path $root "FairytaleFightsRecomp")
-Write-Host "== Configurazione CMake (preset win-amd64) =="
-& $cmakeExe --preset win-amd64
+$srcDir = Join-Path $root "FairytaleFightsRecomp"
+$buildDir = Join-Path $srcDir "out\build\win-amd64"
+$cache = Join-Path $buildDir "CMakeCache.txt"
+if (Test-Path $cache) {
+  $compatible = $false
+  try {
+    $txt = [System.IO.File]::ReadAllText($cache)
+    $wantSrc = "CMAKE_HOME_DIRECTORY:INTERNAL=" + $srcDir.Replace('\', '/')
+    $wantTc = "CMAKE_TOOLCHAIN_FILE:FILEPATH=" + $toolchain.Replace('\', '/')
+    $srcOk = $txt.IndexOf($wantSrc, [System.StringComparison]::OrdinalIgnoreCase) -ge 0
+    $tcOk = $txt.IndexOf($wantTc, [System.StringComparison]::OrdinalIgnoreCase) -ge 0
+    $genOk = $txt.IndexOf("CMAKE_GENERATOR:INTERNAL=Ninja Multi-Config", [System.StringComparison]::OrdinalIgnoreCase) -ge 0
+    $compatible = $srcOk -and $tcOk -and $genOk
+  } catch { }
+  if (-not $compatible) {
+    Write-Host "== Cartella di build precedente non compatibile: la ricreo con MinGW-w64 =="
+    Remove-Item -LiteralPath $buildDir -Recurse -Force
+  }
+}
+
+Set-Location $srcDir
+Write-Host "== Configurazione CMake (MinGW-w64 + ReXGlue SDK) =="
+& $cmakeExe -S $srcDir -B $buildDir -G "Ninja Multi-Config" `
+  "-DCMAKE_TOOLCHAIN_FILE=$toolchain" `
+  "-DCMAKE_PREFIX_PATH=$rexDir" `
+  "-DCMAKE_CONFIGURATION_TYPES=Release" `
+  "-DCMAKE_DEFAULT_BUILD_TYPE=Release" `
+  "-DCMAKE_DEFAULT_CONFIGS=Release" `
+  "-DCMAKE_MAKE_PROGRAM=$ninjaExe"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-Write-Host "== Compilazione ($Preset) - PREPARAZIONE IN CORSO, ATTENDERE UN ISTANTE =="
-Write-Host "== Preparazione dei file di build e generazione codice... =="
+Write-Host "== Compilazione (Release, MinGW-w64) - PREPARAZIONE IN CORSO, ATTENDERE UN ISTANTE =="
 if ($Target -ne "") {
-  & $cmakeExe --build --preset $Preset --target $Target
+  & $cmakeExe --build $buildDir --config Release --target $Target --parallel
 } else {
-  & $cmakeExe --build --preset $Preset
+  & $cmakeExe --build $buildDir --config Release --parallel
 }
 exit $LASTEXITCODE

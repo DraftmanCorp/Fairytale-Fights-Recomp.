@@ -18,7 +18,7 @@ foreach ($a in $assets) {
     $res += ("/resource:" + $p + "," + $a)
 }
 
-$rexhid = Join-Path $root "recomp-tools\rexglue-dist\win-amd64\bin\rexhid.dll"
+$rexhid = Join-Path $root "recomp-tools\rexglue-dist\mingw\bin\rexhid.dll"
 if (-not (Test-Path $rexhid)) { Write-Host "[ERRORE] File mancante: $rexhid"; exit 1 }
 $res += ("/resource:" + $rexhid + ",rexhid.dll")
 
