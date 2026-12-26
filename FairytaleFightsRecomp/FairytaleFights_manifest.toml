@@ -3,10 +3,10 @@
 [project]
 name = "FairytaleFights"
 sdk_version = "0.15.0"
-game_root = "D:/Download/15 - XBOX/Fairytale Fights - extracted/0.2.0/FairytaleFightsRecomp/.cache"
+game_root = "D:/OneDrive/Norman/Lavoro/SVILUPPO/FairyTales Fights Recomp/0.2.3-test/FairytaleFightsRecomp/.cache"
 hook_sources = ["src"]
 
 [entrypoint]
-file_path = "D:/Download/15 - XBOX/Fairytale Fights - extracted/0.2.0/FairytaleFightsRecomp/.cache/default.xex"
+file_path = "D:/OneDrive/Norman/Lavoro/SVILUPPO/FairyTales Fights Recomp/0.2.3-test/FairytaleFightsRecomp/.cache/default.xex"
 out_directory_path = "generated/default"
 includes = []
